@@ -1,10 +1,12 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from .models import Opportunity, Recommendation, SearchRequest
 
 
 # Small, explicit alias map; other terms use exact matching.
-ALIASES = {'artificial intelligence': 'ai', 'computer engineering': 'technology'}
+ALIASES = {'artificial intelligence': 'ai', 'computer engineering': 'technology',
+           'computer science': 'technology', 'software engineering': 'technology',
+           'software development': 'technology'}
 
 # Explicit prototype destination list, not EU membership. Transcontinental
 # countries such as TR/RU are excluded. New regions need their own policy.
@@ -19,15 +21,22 @@ def canonical(term: str) -> str:
     return ALIASES.get(term, term)
 
 
-def recommend(items: list[Opportunity], request: SearchRequest, today: date) -> list[Recommendation]:
+def recommend(items: list[Opportunity], request: SearchRequest, today: date, now: datetime | None = None) -> list[Recommendation]:
     profile = request.profile
     results = []
+    now = now or datetime.now(timezone.utc)
     for item in items:
-        if item.deadline is not None and item.deadline < today:
+        if item.is_mock and item.deadline is not None and item.deadline < today:
             continue
+        if not item.is_mock:
+            expiry = item.deadline_at
+            if expiry is None and item.deadline is not None:
+                expiry = datetime.combine(item.deadline + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=12)
+            if expiry is not None and now >= expiry:
+                continue
         if profile.opportunity_type and item.category != profile.opportunity_type:
             continue
-        if profile.preferred_region == 'europe' and item.country.upper() not in EUROPE_DESTINATIONS:
+        if profile.preferred_region == 'europe' and not (set(item.host_countries or [item.country.upper()]) & EUROPE_DESTINATIONS):
             continue
         searchable = ' '.join([item.title, item.description, *item.interests]).casefold()
         if request.query and request.query.strip().casefold() not in searchable:
@@ -59,7 +68,7 @@ def recommend(items: list[Opportunity], request: SearchRequest, today: date) -> 
             reasons.append('This matches the opportunity type you are looking for.')
         if rules.countries == []:
             score += 15
-            reasons.append('This mock opportunity has no citizenship country restriction.')
+            reasons.append('This opportunity has no stated citizenship country restriction.')
         elif rules.countries is not None and profile.country is not None:
             score += 15
             reasons.append('Your stated citizenship meets the country requirement.')
@@ -83,7 +92,11 @@ def recommend(items: list[Opportunity], request: SearchRequest, today: date) -> 
             warnings.append('The application deadline is unknown.')
         if not reasons:
             reasons.append('This matches your search filters; please check the eligibility details.')
-        message = ' '.join(reasons) + ' This mock opportunity could be a starting point for exploring your options.'
+        if not item.is_mock and not shared:
+            continue
+        if not item.is_mock and item.deadline is not None and item.deadline_at is None:
+            warnings.append('Closing time and timezone are not specified; date-only expiry uses an Anywhere-on-Earth uncertainty bound.')
+        message = ' '.join(reasons) + (' This mock opportunity could be a starting point for exploring your options.' if item.is_mock else ' This opportunity could be a starting point for exploring your options.')
         results.append(Recommendation(
             opportunity=item, score=score, reasons=reasons,
             eligibility_status='needs_review' if warnings else 'matches_stated_rules',

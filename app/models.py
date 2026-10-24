@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from enum import Enum
 from typing import Literal
 
@@ -68,8 +68,15 @@ class Opportunity(BaseModel):
     title: str
     description: str
     country: str = Field(description='Opportunity destination; not a citizenship requirement.')
+    host_countries: list[str] = Field(default_factory=list)
+    publisher_country: str | None = None
+    publisher: str | None = None
+    source_categories: list[str] = Field(default_factory=list)
+    published_at: datetime | None = None
     category: Category
     deadline: date | None
+    deadline_at: datetime | None = None
+    deadline_source: str | None = None
     interests: list[str]
     eligibility: Eligibility
     source_url: HttpUrl
@@ -91,3 +98,4 @@ class SearchResponse(BaseModel):
     evaluated_on: date
     total: int
     results: list[Recommendation]
+    source_metadata: dict = Field(default_factory=dict)

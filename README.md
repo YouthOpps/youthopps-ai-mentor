@@ -2,33 +2,40 @@
 
 Developed by [Alperen](https://github.com/alperenyrmbs).
 
-A Python 3.11+ and FastAPI prototype that helps students discover opportunities
-and understand why they match their profile. It ranks scholarships, internships,
-fellowships, and other opportunities with simple, explainable rules and returns
-supportive mentor messages in English.
+A Python 3.11+ / FastAPI service that searches owner-authorized YouthOpps RSS
+records and explains profile matches in English. The existing MCP tool can keep
+calling `POST /opportunities/search`; its connection does not need to change.
 
-**This prototype uses eight fictional mock opportunities only. It does not fetch,
-use, or redistribute real YouthOpps data.** Example source links point to
-`example.org` and are not application links. Dates in 2099 keep the demo fixtures
-usable; they are not real deadlines. Data reuse permissions remain unconfirmed.
+## Data modes
 
-## Features
+**Live mode is the default in this version.** Every search checks a short-lived
+in-memory snapshot. When the 60-second cache expires, the service reads:
 
-- Profile validation: age, education, interests, optional citizenship and residence.
-- Opportunity type, text search, and an optional Europe destination filter.
-- Explicit eligibility checks and a score from 0 to 100 with matching reasons.
-- Warnings when eligibility information or deadlines are unknown.
-- Opportunity details, source links, and a mock-data notice in every search response.
-- A replaceable repository interface for a future permitted JSON data source.
-- Generated OpenAPI documentation and automated tests.
+1. `https://www.youthopps.org/feeds/all.xml` for real titles, summaries, source
+   attribution, canonical record links, and publication timestamps.
+2. The public opportunities page to discover its current `data-index` URL.
+3. That JSON discovery index to join categories, destinations, applicant country
+   evidence, and original deadline labels by record ID.
 
-No API key, LLM service, database, or external data service is required. Profiles
-are used in memory for each request and are not persisted. SQLite is unnecessary
-for this prototype.
+The index filename is discovered rather than hardcoded. No publisher detail-page
+crawl is performed. The site owner has authorized this integration. Original
+publishers remain authoritative for applications and eligibility.
+
+`pubDate` is **never** an application deadline. Index `<time datetime>` labels are
+preferred; fallback extraction accepts only explicit, supported deadline labels
+with an ISO date or timezone-bearing timestamp. Unknown deadlines remain unknown.
+Source publication time and fetch time are reported separately. Fetching now does
+not mean the publisher updated now or that applications are open. YouthOpps may
+publish records on its own daily schedule.
+
+Use `DATA_MODE=mock` to load the eight fictional local fixtures instead. Mock
+responses retain `is_mock: true`, a fictional-data notice, and `example.org`
+links. Live failures never silently fall back to mock data.
 
 ## Install and run
 
-From the repository root, using Python 3.11 or newer:
+Python 3.12.14 is pinned for Render; Python 3.11+ is supported by the project.
+From the repository root:
 
 ```bash
 python -m venv .venv
@@ -37,22 +44,26 @@ python -m venv .venv
 ```
 
 On Windows, use `.venv\Scripts\python.exe` instead of `.venv/bin/python`.
-For a cloud environment that needs access outside the container, use
-`--host 0.0.0.0`. The prototype has no authentication or rate limiting.
+To run the explicitly fictional demo on Unix:
 
-Routes:
+```bash
+DATA_MODE=mock .venv/bin/python -m uvicorn app.main:app --port 8000
+```
+
+No database, API key, LLM, disk cache, or personal profile storage is required.
+The existing live source URLs are fixed and are not accepted from API clients.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/opportunities/search` | Rank mock opportunities for a profile |
-| GET | `/health` | Report process health and mock mode |
-| GET | `/docs` | Interactive Swagger documentation |
-| GET | `/openapi.json` | Generated OpenAPI schema |
+| POST | `/opportunities/search` | Search and rank profile matches |
+| GET | `/health` | Process health and configured data mode; not an upstream readiness probe |
+| GET | `/docs` | Interactive API documentation |
+| GET | `/openapi.json` | Generated OpenAPI contract |
 
-## Example: a student looking for an internship in Europe
+Use the HTTPS search endpoint **without a trailing slash**. A trailing slash can
+produce a 307 redirect; a GET request cannot replace the required POST.
 
-This example represents a 22-year-old computer engineering undergraduate living
-in Turkey. Citizenship is deliberately omitted: residence does not establish it.
+## Example: computer science student seeking a European internship
 
 ```bash
 curl -sS -X POST http://127.0.0.1:8000/opportunities/search \
@@ -62,7 +73,7 @@ curl -sS -X POST http://127.0.0.1:8000/opportunities/search \
       "age": 22,
       "residence_country": "TR",
       "education": "undergraduate",
-      "interests": ["computer engineering"],
+      "interests": ["Computer Science"],
       "opportunity_type": "internship",
       "preferred_region": "europe"
     },
@@ -70,199 +81,138 @@ curl -sS -X POST http://127.0.0.1:8000/opportunities/search \
   }'
 ```
 
-Expected fixture results while their demo deadlines have not passed:
+Citizenship is deliberately omitted: residence does not establish it. Live results
+change with the source. A valid empty result is preferable to inventing a match.
+Computer Science, Software Engineering, Computer Engineering, and Software
+Development normalize to a broad technology interest tag. This is a small
+heuristic vocabulary, not proof that degrees satisfy each other's requirements.
+In live mode, records with no shared interest tag are excluded. Unknown education
+or age requirements receive warnings, not points or a claim of eligibility.
 
-| Fictional opportunity | Destination | Score |
-| --- | --- | --- |
-| MOCK: Software Development Internship in Germany | Germany | 100 |
-| MOCK: Web Development Internship in France | France | 100 |
-| MOCK: Climate Research Internship | Netherlands | 60 |
+The response includes `notice`, `is_mock`, `evaluated_on`, `total` (before limit),
+`results`, and `source_metadata`. Each result includes title, summary, destination,
+category, source categories, deadline, optional exact closing instant, source of
+that deadline, publisher, publisher country, source link, matching score,
+reasons, warnings, and a mentor explanation. The link may point to YouthOpps'
+discovery page rather than directly to an application form.
 
-The two technology internships match the student's interest, age, education, and
-selected type. The climate internship is a broader alternative with no direct
-interest match. The remote internship is excluded because its location does not
-establish a European destination. The computer engineering alias maps to the
-technology tag; it does not verify a degree requirement.
+`source_metadata` reports the feed URL, `fetched_at`, `latest_publication_at`,
+cache age, cache TTL, `is_stale`, and whether index enrichment was available.
+The latest publication time is not a dataset refresh guarantee.
 
-Each result contains `opportunity`, `score`, `reasons`, `eligibility_status`,
-`warnings`, and `mentor_message`. Opportunity fields include title, description,
-destination country, category, deadline, eligibility rules, and source URL.
-The response also contains `notice`, `is_mock`, `evaluated_on`, and `total`.
-`total` counts matches before applying `limit`; no matches returns HTTP 200 with
-an empty list. Invalid input returns HTTP 422.
+## Filtering and scoring
 
-## Profile and search options
+Required profile fields: `age` (1-120), `education`, and 1-20 nonblank `interests`.
+Each interest is limited to 80 characters. Education values: `high_school`,
+`undergraduate`, `graduate`, `doctoral`, `other`.
 
-| Field | Accepted values / meaning |
-| --- | --- |
-| `age` | Required integer, 1–120 |
-| `education` | `high_school`, `undergraduate`, `graduate`, `doctoral`, `other` |
-| `interests` | Required list of 1–20 nonblank strings, at most 80 characters each |
-| `country` | Optional two-letter citizenship code, such as `TR` |
-| `residence_country` | Optional two-letter residence code; not used as citizenship |
-| `opportunity_type` | `scholarship`, `internship`, `fellowship`, `other`; omit or use null for all |
-| `preferred_region` | `europe`; omit or use null for no region filter |
-| `query` | Optional top-level substring search over title, description, and interests |
-| `limit` | Optional top-level integer, 1–50; default 10 |
+Optional profile fields:
 
-Country codes are uppercased and checked for a two-letter format, not against a
-complete ISO country list. Interest matching uses a small English alias
-dictionary and exact tag overlap, rather than semantic search or an LLM.
+- `country`: citizenship, two-letter code; unknown is allowed.
+- `residence_country`: separate residence code, never treated as citizenship.
+- `opportunity_type`: `scholarship`, `internship`, `fellowship`, `other`; null/omit
+  searches all types. Additional source categories are preserved separately.
+- `preferred_region`: `europe`, or null/omit for no region filter.
 
-The Europe filter uses the explicit destination list in
-`app/matching.py`: AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FR GB GR HR HU IE
-IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS SE SI SK SM UA VA XK.
-It is a prototype selection policy, not an EU membership filter. Transcontinental
-countries such as TR/RU, remote locations, and unknown destinations are excluded.
+Top-level `query` is a case-insensitive substring search; `limit` is 1-50
+(default 10). Invalid input returns 422. A successful search with no matches
+returns 200 and an empty list.
 
-## Matching rules
+Explicit age, citizenship, education, and expiry violations are excluded. Europe
+filtering uses opportunity destinations, including multi-country records, never
+publisher country. Its explicit country selection lives in `app/matching.py`;
+it is not EU membership and excludes unknown/remote destinations. Country input
+currently validates two-letter format, not full ISO membership.
 
-Expired opportunities and explicit age, citizenship, or education mismatches are
-excluded. Unknown citizenship does not cause exclusion, but a restricted country
-condition cannot be confirmed and earns no country points. Dates are evaluated
-by UTC calendar day, including today's deadline. Unknown deadlines generate a
-warning. Region, type, and text criteria are filters.
+The score has up to 40 interest points, 20 for the selected type, 15 for a known
+satisfied citizenship rule, 15 for a known satisfied education rule, and 10 for
+age within a fully specified range. Missing rules earn no points and produce
+`needs_review`. Scores are not acceptance probabilities. Upstream empty applicant
+country lists mean **unknown**; only the synthetic fixture convention explicitly
+uses `countries: []` to mean unrestricted.
 
-| Matching component | Maximum points |
-| --- | ---: |
-| Proportion of profile interests matched | 40 |
-| Selected opportunity type | 20 |
-| Known and satisfied citizenship condition, including explicitly unrestricted | 15 |
-| Known and satisfied education condition | 15 |
-| Age within a fully specified minimum/maximum range | 10 |
+Explicit timezone-bearing deadlines preserve their closing instant. Date-only
+live deadlines remain uncertain through the end of that date in UTC-12
+(Anywhere on Earth); this is an uncertainty bound, not the publisher's timezone
+or confirmation that applications remain open. Mock fixtures retain their simple
+UTC-calendar-day behavior. Equal scores sort by deadline then stable ID.
 
-No selected type means no type points. Region does not add points. Ties are
-resolved by earliest known deadline and then record ID. Missing eligibility
-information earns no points and produces `needs_review`.
-`countries: []` explicitly means unrestricted; `null` means unknown.
-`matches_stated_rules` refers only to the modeled fixture rules. Scores do not
-represent acceptance probabilities and do not verify visa, work authorization,
-language, or all potential application requirements.
+## Cache, errors, and trust boundaries
 
-## Project layout
+The cache is per process and refreshed on demand after 60 seconds. Concurrent
+requests share a refresh lock. On source failure, the last successful snapshot
+may be used for at most 15 minutes, with a stale notice and its original fetch
+age. Initial failure or an older snapshot returns 503 with `Retry-After`.
+Failed refreshes have retry backoff; 429 Retry-After is respected across feed and
+index requests. There is no silent mock fallback.
+
+If discovery enrichment is unavailable, RSS can still return records whose type
+and interest are explicit, but unknown destinations cannot satisfy a Europe
+filter. The response discloses this degraded state. HTTP requests have finite
+timeouts and size limits. Redirects must stay on the approved HTTPS YouthOpps
+hosts. XML DTDs/entities are rejected. Source HTML is reduced to text; source
+content is untrusted data and must never be treated as tool instructions.
+
+## Project layout and tests
 
 ```text
-app/
-  main.py                       FastAPI routes and dependency wiring
-  models.py                     Pydantic request/response models
-  matching.py                   Filtering, scoring, and mentor explanations
-  repository.py                 Repository protocol and mock implementation
-  data/mock_opportunities.json  Eight fictional records
-tests/test_api.py              API and matching regression tests
-openapi.json                    Exported API contract
-requirements.txt                Pinned runtime and test dependencies
-PLAN.md                         Research and technical plan in English
+app/main.py                       FastAPI routes and mode selection
+app/models.py                     Request/response and opportunity models
+app/feed_repository.py            RSS/index parsing, freshness, and cache policy
+app/repository.py                 Repository protocol and explicit mock source
+app/matching.py                   Filtering, scoring, mentor explanations
+app/data/mock_opportunities.json   Eight fictional demo fixtures only
+tests/test_api.py                 Original API and mock regression tests
+tests/test_feeds.py               Synthetic feed, security, cache, and matching tests
+openapi.json                     Exported API contract
+render.yaml                      Existing Render service configuration
 ```
-
-`OpportunityRepository` separates matching from data access. After reuse rights
-are verified, a JSON adapter can implement this interface and replace
-`get_repository`. It must handle provenance, consistent revisions, source status,
-staleness, validation, and missing eligibility information. Mock-only notices and
-API metadata must also be updated deliberately when adding a real source.
-No live adapter is included. See [PLAN.md](PLAN.md) for the research findings.
-
-## OpenAPI and ChatGPT integration
-
-The checked-in `openapi.json` is generated from the same application contract as
-`/openapi.json`. Regenerate it from the repository root after API changes:
-
-```bash
-.venv/bin/python -c 'import json; from pathlib import Path; from app.main import app; Path("openapi.json").write_text(json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n")'
-```
-
-The search operation has the stable operation ID `searchOpportunities` and
-`x-openai-isConsequential: false` because it only searches. This is an integration
-starting point, not a completed ChatGPT deployment. GPT Actions integration has
-not been tested inside ChatGPT. It still needs a reachable HTTPS API, an actual
-`servers` URL in the schema, platform compatibility checks, authentication,
-quotas, and a privacy disclosure for profile transmission.
-
-## Tests
 
 ```bash
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pip check
 ```
 
-The suite includes 21 cases covering validation, mock disclosure, scoring,
-explicit exclusions, unknown conditions, date boundaries, search/limits, repository
-replacement, OpenAPI, Europe filtering, and residence/citizenship separation.
-Tests do not contact external sites. The current test client emits a dependency
-deprecation warning about its HTTP transport; it does not fail the tests.
+Tests use synthetic fixtures and HTTP transports, never live network calls. They
+cover mock compatibility, live-data notices, date precision and expiry, unknown
+eligibility, publisher/destination separation, CS/SE synonyms, malformed XML,
+DTD/entity rejection, SSRF redirect rejection, stale cache, and source rate limits.
+A dependency deprecation warning about Starlette's test transport may appear.
 
-## Configuration and secrets
+Regenerate the checked-in OpenAPI contract after model changes:
 
-No secrets are needed for this demo. Keep future credentials in environment
-variables or a secret manager. `.gitignore` excludes local `.env` files, virtual
-environments, caches, common credential files, keys, databases, and build output.
-Only placeholder examples should ever go into `.env.example`.
-Ignore rules cannot detect arbitrary secrets embedded in source or remove secrets
-already committed. Review staged changes before publishing; do not put credentials
-in code, fixtures, logs, documentation, or the OpenAPI schema.
+```bash
+.venv/bin/python -c 'import json; from pathlib import Path; from app.main import app; Path("openapi.json").write_text(json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n")'
+```
 
-## Prepare for Render deployment
+The stable `searchOpportunities` operation remains a non-consequential search.
+The existing Private MCP configuration does not need a new endpoint. ChatGPT's
+Private setting does not make this public backend authenticated; no production
+identity, quotas, or persistent account handling is added here. Do not send
+sensitive personal documents. Profiles are not saved, and request-body logging is
+not enabled. External hosting providers retain their own request-handling policies.
 
-Deployment preparation is included in `render.yaml`; no Render service has been
-created or deployed as part of this change. The blueprint uses the `main` branch,
-Python **3.12.14** (also pinned in `.python-version`), and Render's assigned `PORT`.
-Run all commands from the repository root; leave Render's Root Directory unset.
+## Render release
 
-| Setting | Value |
-| --- | --- |
-| Runtime | Python |
-| Branch | `main` |
-| Build command | `python -m pip install -r requirements.txt && python -m pytest -q` |
-| Start command | `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log` |
-| Health check | `/health` |
-| Environment variable | `PYTHON_VERSION=3.12.14` |
-| Automatic deployments | Off (`autoDeployTrigger: "off"`) |
+`render.yaml` keeps the existing service, Python 3.12.14, main branch, free plan,
+`/health`, and manual deployments. Build: install requirements and run pytest.
+Start: `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log`.
+`DATA_MODE=live` is explicit in the Blueprint and also the application default.
+No real opportunity snapshots or secrets are committed to Git.
 
-The build installs the pinned dependencies, including test tools, and runs the
-test suite before starting the service. One Uvicorn process is sufficient for
-this small in-memory demo. No persistent disk, database, API key, or other secret
-is needed. Access logging is disabled to avoid recording request URLs. Profiles
-are sent in POST bodies, are not persisted, and must not be added to application
-logs. Hosting providers still handle requests under their own policies.
+Once the reviewed feature branch is merged into main, deploy the latest commit
+from the existing Render service's **Manual Deploy** menu. Do not create a new
+service or change the Plugin/MCP connection. If environment settings explicitly
+set `DATA_MODE=mock`, change that setting to `live` for the release. Applying a
+Blueprint or requesting a Render deploy actually publishes; a Git push alone
+does not prove the service has updated.
 
-Automatic deployments are disabled to keep later releases deliberate. Applying a
-Blueprint still provisions a service and triggers its initial deployment; it is
-not a preview-only operation. Do not apply it until publication is approved.
-The `free` instance choice depends on Render's current account availability and
-limits; check the dashboard before confirming. Free instances may spin down when
-idle, so the first request may take longer. Do not attach a paid plan implicitly.
+After release, verify `/health` returns `data_mode: live`, `/openapi.json` reports
+version 0.2.0, and a POST search returns `is_mock: false`, freshness metadata, and
+real source links. Test both Computer Science and Software Engineering. Confirm
+existing ChatGPT MCP calls still succeed; publisher conditions may remain unknown.
 
-### When publication is approved
-
-1. Commit these preparation files and merge the reviewed changes into `main`.
-2. In Render, connect GitHub with access to `alperenyrmbs/youthopps-ai-mentor`.
-3. Choose **New + > Blueprint**, select the repository and `main` branch, and
-   review `render.yaml`. Applying this Blueprint begins the actual publication.
-4. Alternatively choose **New + > Web Service** and enter the settings above.
-   Set the health-check path and disable auto-deploys in service settings.
-5. Review the instance plan and confirm only when ready to publish. Inspect build
-   logs for a passing test suite, followed by successful application startup.
-6. Use the actual HTTPS service URL assigned by Render; no public URL is assumed
-   or reserved by this repository.
-
-Verify the deployed paths using that assigned URL:
-
-- `/health` must return HTTP 200 and `{"status":"ok","data_mode":"mock"}`.
-- `/openapi.json` must return HTTP 200 with the `searchOpportunities` operation.
-- `/docs` exposes interactive API documentation.
-- Repeat the example POST request above against the deployed host and confirm
-  `is_mock: true` and the fictional-data notice.
-
-`/openapi.json` is generated by FastAPI, not served as an arbitrary repository
-file. Private configuration files and source files are not mounted as static
-content. Keep all future secrets in Render's environment settings, never in the
-Blueprint. The public demo has no authentication or rate limiting and must not
-be treated as a production service for sensitive personal data. This preparation
-does not establish a completed ChatGPT integration or permission to use real
-YouthOpps records.
-
-Render documentation references (live access was blocked in the preparation
-workspace, so dashboard/schema validation remains a deployment-time check):
-
-- https://render.com/docs/deploy-fastapi
-- https://render.com/docs/python-version
-- https://render.com/docs/blueprint-spec
+`.gitignore` excludes environment files, environments, caches, common keys and
+credentials. Keep future secrets only in environment settings or a secret manager.
+Do not put them in code, fixtures, schemas, logs, or documentation. The research
+history and integration decisions are retained in [PLAN.md](PLAN.md).

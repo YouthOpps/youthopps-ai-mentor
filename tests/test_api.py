@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, get_today
+from app.main import app, get_today, get_repository
 from app.matching import recommend
 from app.models import Opportunity, SearchRequest
 from app.repository import MockRepository
@@ -12,6 +12,7 @@ from app.repository import MockRepository
 @pytest.fixture
 def client():
     app.dependency_overrides[get_today] = lambda: date(2026, 10, 15)
+    app.dependency_overrides[get_repository] = MockRepository
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()

@@ -1,7 +1,8 @@
 # YouthOpp AI Mentor - Research and Technical Plan
 
-Status: Research findings retained; the first mock-data prototype was implemented
-with user approval. The project content and API messages are now in English.
+Status: Historical research retained. The owner has authorized live feed use;
+the live RSS integration is implemented and awaiting verified publication.
+Project content and API messages are in English.
 Research date: October 15, 2026.
 Target source: https://www.youthopps.org/
 
@@ -294,3 +295,34 @@ notification infrastructure are outside the initial scope.
 The user approved a working prototype after this research. It uses fictional
 local JSON only; no live data source was integrated. README.md documents the
 implemented behavior, installation, startup, and validation commands.
+
+
+## 8. Owner-authorized live feed implementation (October 24, 2026)
+
+The user confirmed ownership of YouthOpps and explicitly authorized reuse and
+implementation/publication. Earlier licensing uncertainty is historical context,
+not a new approval prerequisite. Third-party publishers remain authoritative.
+
+Current source documentation adds RSS subscriptions, daily source/site refreshes,
+and date-only expiry bounded through UTC-12/Anywhere on Earth. Website Apache-2.0
+licensing excludes third-party data; ownership authorization was provided directly
+by the user. `DATA_RIGHTS.md` documents publisher rights and provenance requirements.
+
+The implemented `FeedRepository` reads RSS and joins the public collection index
+by stable record ID, discovering its hash URL from the opportunities page. RSS
+publisher-country categories never become destinations or citizenship conditions.
+The index supplies type/destination/applicant evidence and the original deadline
+label. `pubDate` remains publication time. Only explicit labeled ISO deadlines
+are extracted from descriptions as fallback; unknown fields remain unknown.
+
+The service defaults to live mode, retains `DATA_MODE=mock` for eight synthetic
+fixtures, and never switches silently to mocks on a live-source error. Requests
+use a 60-second in-memory cache, bounded 15-minute stale fallback, 429/backoff,
+HTTPS host allowlisting, safe XML parsing, and source freshness disclosure.
+Unrelated live interest matches are excluded; CS, SE, computer engineering and
+software development aliases now recognize the same broad technology tag. These
+aliases do not establish interchangeable degree requirements.
+
+Endpoint and operation ID are retained for the existing Private MCP tool. No
+Plugin connection or visibility setting is changed. Git publication and actual
+Render deployment must be verified separately; see README.md for release checks.

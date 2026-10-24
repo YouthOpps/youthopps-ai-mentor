@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "YouthOpp AI Mentor — Mock Prototype",
-    "description": "DEMO: All opportunities are fictional mock records, not real listings or application links. Profiles are not stored. Scores are not acceptance probabilities.",
-    "version": "0.1.0"
+    "title": "YouthOpp AI Mentor",
+    "description": "Search YouthOpps RSS or explicitly configured mock data. Profiles are not stored. Scores are not acceptance probabilities.",
+    "version": "0.2.0"
   },
   "paths": {
     "/health": {
@@ -30,8 +30,8 @@
     },
     "/opportunities/search": {
       "post": {
-        "summary": "Rank mock opportunities for a profile",
-        "description": "DEMO: All opportunities are fictional mock records, not real listings or application links.",
+        "summary": "Rank opportunities for a profile",
+        "description": "Live YouthOpps RSS discovery records, refreshed on demand with a short cache. Verify deadlines and eligibility with the publisher; a recent fetch does not guarantee applications are open.",
         "operationId": "searchOpportunities",
         "requestBody": {
           "content": {
@@ -190,6 +190,54 @@
             "title": "Country",
             "description": "Opportunity destination; not a citizenship requirement."
           },
+          "host_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Host Countries"
+          },
+          "publisher_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher Country"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source_categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Categories"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
           "category": {
             "$ref": "#/components/schemas/Category"
           },
@@ -204,6 +252,29 @@
               }
             ],
             "title": "Deadline"
+          },
+          "deadline_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "deadline_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Source"
           },
           "interests": {
             "items": {
@@ -438,6 +509,11 @@
             },
             "type": "array",
             "title": "Results"
+          },
+          "source_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Source Metadata"
           }
         },
         "type": "object",

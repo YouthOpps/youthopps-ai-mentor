@@ -11,6 +11,8 @@ class OpportunityRepository(Protocol):
 
 
 class MockRepository:
+    mode = 'mock'
+
     def __init__(self, path: Path | None = None):
         self.path = path or Path(__file__).parent / 'data' / 'mock_opportunities.json'
 
