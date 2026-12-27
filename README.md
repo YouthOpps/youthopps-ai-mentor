@@ -2,6 +2,29 @@
 
 Developed by [Alperen](https://github.com/alperenyrmbs).
 
+## Live mentor plugin
+
+Load the repository root in a compatible plugin host. The manifest registers
+`skills/youthopp-mentor/SKILL.md` and the read-only remote server in `.mcp.json`.
+No local FastAPI deployment or API key is required. Try “Almanya’da son başvuru
+tarihi belli olan beş staj bul”, then “Tell me more about the second one”.
+Each new search reads the latest published snapshot, which may be cached.
+Check the original publisher before applying. Do not persist or redistribute
+records without reviewing reuse permissions.
+
+To exercise the same endpoint separately with Python 3.11+:
+
+```bash
+python -m venv .live-env
+.live-env/bin/python -m pip install -r requirements-live.txt pytest
+.live-env/bin/python live_search.py --destination DE --category internships --known-deadline-only
+RUN_LIVE=1 .live-env/bin/python -m pytest -q test_live_search.py
+```
+
+## Standalone FastAPI demo
+
+The remaining sections describe only the offline demo.
+
 A Python 3.11+ and FastAPI prototype that helps students discover opportunities
 and understand why they match their profile. It ranks scholarships, internships,
 fellowships, and other opportunities with simple, explainable rules and returns
