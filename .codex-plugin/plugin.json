@@ -1,0 +1,7 @@
+{
+  "name": "youthopp-mentor",
+  "version": "0.2.0",
+  "description": "Explore live YouthOpps listings in your language and compare opportunities.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}
