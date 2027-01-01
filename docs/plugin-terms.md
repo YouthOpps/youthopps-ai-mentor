@@ -1,4 +1,4 @@
-# YouthOpp Mentor Live — proposed terms of use (draft for maintainer review)
+# YouthOpp Mentor Live — Terms of Use
 
 Publisher: Alperen Yarimbas. YouthOpp Mentor Live uses the YouthOpps public discovery service.
 
@@ -16,10 +16,9 @@ YouthOpp's [Trust and contact policy](https://youthopps.org/docs/trust/) explain
 
 ## Appropriate use
 
-Use the service for legitimate opportunity discovery. Do not submit sensitive personal information in search queries, attempt to disrupt the service, or use the plugin to make unsupported claims or discriminatory eligibility decisions. For privacy information, see the [YouthOpp policy](https://youthopps.org/docs/trust/) and the proposed [plugin privacy notice](plugin-privacy.md).
+Use the service for legitimate opportunity discovery. Do not submit sensitive personal information in search queries, attempt to disrupt the service, or use the plugin to make unsupported claims or discriminatory eligibility decisions. For privacy information, see the [YouthOpp policy](https://youthopps.org/docs/trust/) and the [plugin privacy policy](plugin-privacy.md).
 
 ## Help
 
 Support and correction requests can be submitted through the contact channels listed in the [YouthOpp Trust and contact policy](https://youthopps.org/docs/trust/#contact). Please avoid posting personal information publicly.
 
-This document is a proposal for maintainer review, not an approved policy until the publisher and project maintainers approve it.
